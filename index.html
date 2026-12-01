@@ -105,7 +105,7 @@ input[type=url]{width:100%;font:16px Lato,sans-serif;padding:12px 14px;border-ra
 <section class="view" id="v-start">
   <h1>¿Qué líder eres?</h1>
   <p class="lead">Eres ingeniero y acabas de empezar a dirigir personas. Vas a tomar 6 decisiones a lo largo de tu carrera. No hay respuestas correctas: elige lo que harías de verdad.</p>
-  <p class="lead">Iremos todos a la vez: cada decisión se abre con el código que aparece en la pantalla.</p>
+  <p class="lead">Iremos todos a la vez: cuando lo digamos, pulsa el botón para abrir la siguiente decisión.</p>
   <div class="ladder" aria-label="Las cuatro etapas de tu carrera">
     <div class="rung"><b>1</b><span>Tu primer equipo<small>Decisiones 1 y 2</small></span></div>
     <div class="rung"><b>2</b><span>Jefe de equipo y de departamento<small>Decisiones 3 y 4</small></span></div>
@@ -120,11 +120,10 @@ input[type=url]{width:100%;font:16px Lato,sans-serif;padding:12px 14px;border-ra
   <p class="saved" id="l-saved" hidden>Respuesta guardada</p>
   <h2 id="l-title"></h2>
   <p class="lead" id="l-text"></p>
-  <form class="lockbox" id="l-form" autocomplete="off">
-    <label for="code" style="margin-top:0">Código de la pantalla</label>
-    <div class="coderow"><input id="code" type="text" inputmode="text" autocapitalize="characters" spellcheck="false" maxlength="12" placeholder="Código"><button class="btn" type="submit">Abrir</button></div>
-    <p class="err" id="l-err" role="alert"></p>
-  </form>
+  <div class="lockbox">
+    <button class="btn" id="l-next" type="button" style="width:100%"></button>
+    <p class="note" style="margin:12px 0 0">Púlsalo cuando el presentador pase a la siguiente diapositiva.</p>
+  </div>
   <button class="link" id="l-reset" type="button">Empezar de nuevo</button>
 </section>
 
@@ -164,8 +163,7 @@ input[type=url]{width:100%;font:16px Lato,sans-serif;padding:12px 14px;border-ra
 
 <section class="view pres" id="v-pres" hidden>
   <h1>Modo presentador</h1>
-  <p class="lead">Proyecta el QR al empezar. Cada decisión se abre con su código, que está en su diapositiva. Al final, proyecta el código del resultado y pide que levanten la mano por estilo.</p>
-  <ul class="codes" id="codes"></ul>
+  <p class="lead">Proyecta el QR al empezar. En cada decisión, di «pasad a la siguiente» para que pulsen el botón. Al final, pide que pulsen «Ver mi resultado» y que levanten la mano por estilo.</p>
   <div class="pgrid">
     <div>
       <div class="qrbox" id="qr"><p>Pega abajo el enlace público de esta página para generar el QR.</p></div>
@@ -242,20 +240,14 @@ function save(){ try { localStorage.setItem('lider-state', JSON.stringify({ans,n
 function lock(){
   const done = next >= Q.length;
   $('l-saved').hidden = ans.length === 0;
-  $('l-title').textContent = ans.length === 0 ? 'Espera a que empiece la primera decisión' : done ? 'Has terminado' : `Espera a la decisión ${next+1}`;
-  $('l-text').textContent = done ? 'Cuando el presentador lo indique, escribe el código del resultado que aparece en la pantalla.' : 'Cuando aparezca en la pantalla, escribe aquí su código.';
-  $('l-err').textContent = ''; $('code').value = '';
+  $('l-title').textContent = ans.length === 0 ? 'Todo listo' : done ? 'Has terminado' : 'Mira la pantalla';
+  $('l-text').textContent = ans.length === 0 ? 'Espera a que aparezca la primera decisión en la pantalla.' : done ? 'Espera a que el presentador diga que podéis ver el resultado.' : `Espera a que pasemos a la decisión ${next+1}.`;
+  $('l-next').textContent = done ? 'Ver mi resultado' : `Abrir decisión ${next+1}`;
   show('v-lock');
 }
-$('l-form').addEventListener('submit', e => {
-  e.preventDefault();
-  const c = norm($('code').value), err = $('l-err');
-  if(!c){ err.textContent = 'Escribe el código que aparece en la pantalla.'; return; }
-  if(c === RESULT_CODE){ if(ans.length){ result(); } else { err.textContent = 'Todavía no has respondido ninguna decisión.'; } return; }
-  const k = CODES.indexOf(c);
-  if(k < 0){ err.textContent = 'Ese no es el código de la pantalla. Revísalo.'; return; }
-  if(k < next){ err.textContent = 'Esa decisión ya la has respondido. Espera al siguiente código.'; return; }
-  i = k; renderQ(); show('v-quiz');
+$('l-next').addEventListener('click', () => {
+  if(next >= Q.length){ result(); return; }
+  i = next; renderQ(); show('v-quiz');
 });
 
 const dots = ORDER.map(k => `<i style="background:${ST[k].c}"></i>`).join('');
@@ -369,7 +361,6 @@ $('back').addEventListener('click', () => { history.replaceState(null,'',locatio
 function route(){ if(location.hash === '#presentar'){ show('v-pres'); drawTally(); drawQR(); } else if(!$('v-pres').hidden){ show('v-start'); } }
 window.addEventListener('hashchange', route);
 try { const st = JSON.parse(localStorage.getItem('lider-state')||'null'); if(st && Array.isArray(st.ans)){ ans = st.ans.filter(a => Q[a.q] && Q[a.q].o[a.k]); next = Math.min(Number(st.next)||0, Q.length); } } catch(e) {}
-$('codes').innerHTML = CODES.map((c,n) => `<li>Decisión ${n+1}<b>${c}</b></li>`).join('') + `<li>Resultado<b>${RESULT_CODE}</b></li>`;
 show('v-start'); route();
 if(location.hash !== '#presentar' && ans.length){ lock(); }
 document.querySelector('.ladder').insertAdjacentHTML('afterend', `<div class="dots" aria-hidden="true">${dots}</div>`);
